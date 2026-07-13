@@ -19,7 +19,7 @@ class ReportController extends Controller
     {
         $start = $request->filled('start_date')
             ? Carbon::parse($request->input('start_date'))->startOfDay()
-            : now()->subDays(29)->startOfDay();
+            : now()->startOfYear()->startOfDay();
 
         $end = $request->filled('end_date')
             ? Carbon::parse($request->input('end_date'))->endOfDay()
@@ -56,13 +56,18 @@ class ReportController extends Controller
         $allTotalRevenue = $allComputer + $allBar;
         $allTotalProfit = $allComputerProfit + $allBarProfit;
 
+        // Period reservations ? approved_by ustuni yo'q, olib tashlandi
         $reservations = (clone $computerQuery)
             ->whereBetween('approved_at', [$start, $end])
+            ->with('computer.desk')
+            ->orderBy('approved_at')
             ->get(['id', 'computer_id', 'customer_name', 'price', 'payment_method', 'approved_at']);
 
         $barSales = BarSale::query()
             ->whereBetween('paid_at', [$start, $end])
-            ->get(['id', 'total', 'profit', 'payment_method', 'paid_at']);
+            ->with('items', 'user')
+            ->orderBy('paid_at')
+            ->get(['id', 'total', 'profit', 'payment_method', 'paid_at', 'user_id']);
 
         $computerByDate = $reservations
             ->groupBy(fn ($row) => $row->approved_at->toDateString())
@@ -107,7 +112,7 @@ class ReportController extends Controller
             ->get();
 
         $todayComputerSales = Reservation::query()
-            ->with('computer.desk', 'approvedBy')
+            ->with('computer.desk')
             ->whereIn('status', [Reservation::STATUS_APPROVED, Reservation::STATUS_COMPLETED])
             ->whereDate('approved_at', $today)
             ->latest('approved_at')
@@ -148,58 +153,81 @@ class ReportController extends Controller
             ? (int) ceil($stockQuantityTotal / $averageDailySoldTotal)
             : null;
 
+        // Period bar items ? tanlangan oraliq uchun mahsulotlar bo'yicha breakdown
+        $periodBarItems = BarSaleItem::query()
+            ->join('bar_sales', 'bar_sale_items.bar_sale_id', '=', 'bar_sales.id')
+            ->whereBetween('bar_sales.paid_at', [$start, $end])
+            ->select('bar_sale_items.product_name')
+            ->selectRaw('SUM(bar_sale_items.quantity) as total_quantity')
+            ->selectRaw('SUM(bar_sale_items.line_total) as total_revenue')
+            ->selectRaw('SUM(bar_sale_items.profit) as total_profit')
+            ->groupBy('bar_sale_items.product_name')
+            ->orderByDesc(DB::raw('SUM(bar_sale_items.line_total)'))
+            ->get();
+
+        // Period computer breakdown ? kompyuter bo'yicha guruhlab
+        $periodComputerByLabel = $reservations
+            ->groupBy(fn ($r) => $r->computer?->label ?? 'Noma\'lum')
+            ->map(fn ($rows) => [
+                'label'    => $rows->first()->computer?->label ?? 'Noma\'lum',
+                'count'    => $rows->count(),
+                'total'    => round((float) $rows->sum('price'), 2),
+            ])
+            ->sortByDesc('total')
+            ->values();
+
         return view('super.reports.index', [
             'start' => $start,
-            'end' => $end,
+            'end'   => $end,
 
-            'todayComputer' => $todayComputer,
-            'todayComputerProfit' => $todayComputerProfit,
-            'yesterdayComputer' => $yesterdayComputer,
-            'yesterdayComputerProfit' => $yesterdayComputerProfit,
-            'allComputer' => $allComputer,
-            'allComputerProfit' => $allComputerProfit,
+            'todayComputer'          => $todayComputer,
+            'todayComputerProfit'    => $todayComputerProfit,
+            'yesterdayComputer'      => $yesterdayComputer,
+            'yesterdayComputerProfit'=> $yesterdayComputerProfit,
+            'allComputer'            => $allComputer,
+            'allComputerProfit'      => $allComputerProfit,
 
-            'todayBar' => $todayBar,
-            'todayBarProfit' => $todayBarProfit,
-            'yesterdayBar' => $yesterdayBar,
-            'yesterdayBarProfit' => $yesterdayBarProfit,
-            'allBar' => $allBar,
-            'allBarProfit' => $allBarProfit,
+            'todayBar'               => $todayBar,
+            'todayBarProfit'         => $todayBarProfit,
+            'yesterdayBar'           => $yesterdayBar,
+            'yesterdayBarProfit'     => $yesterdayBarProfit,
+            'allBar'                 => $allBar,
+            'allBarProfit'           => $allBarProfit,
 
-            'todayTotalRevenue' => $todayComputer + $todayBar,
-            'todayTotalProfit' => $todayComputerProfit + $todayBarProfit,
-            'allTotalRevenue' => $allTotalRevenue,
-            'allTotalProfit' => $allTotalProfit,
+            'todayTotalRevenue'      => $todayComputer + $todayBar,
+            'todayTotalProfit'       => $todayComputerProfit + $todayBarProfit,
+            'allTotalRevenue'        => $allTotalRevenue,
+            'allTotalProfit'         => $allTotalProfit,
 
-            'periodComputer' => array_sum($computerData),
-            'periodBar' => array_sum($barData),
-            'periodBarProfit' => array_sum($barProfitData),
-            'periodTotalRevenue' => array_sum($computerData) + array_sum($barData),
-            'periodTotalProfit' => array_sum($computerData) + array_sum($barProfitData),
+            'periodComputer'         => array_sum($computerData),
+            'periodBar'              => array_sum($barData),
+            'periodBarProfit'        => array_sum($barProfitData),
+            'periodTotalRevenue'     => array_sum($computerData) + array_sum($barData),
+            'periodTotalProfit'      => array_sum($computerData) + array_sum($barProfitData),
 
-            'labels' => $labels,
-            'computerData' => $computerData,
-            'barData' => $barData,
-            'barProfitData' => $barProfitData,
+            'labels'                 => $labels,
+            'computerData'           => $computerData,
+            'barData'                => $barData,
+            'barProfitData'          => $barProfitData,
 
-            'productStats' => $productStats,
-            'topProduct' => $productStats->first(),
+            'productStats'           => $productStats,
+            'topProduct'             => $productStats->first(),
 
-            'todayBarSales' => $todayBarSales,
-            'todayComputerSales' => $todayComputerSales,
+            'todayBarSales'          => $todayBarSales,
+            'todayComputerSales'     => $todayComputerSales,
 
-            'todayBarSalesTotal' => $todayBarSales->sum('total'),
-            'todayBarSalesProfit' => $todayBarSales->sum('profit'),
-            'todayComputerSalesTotal' => $todayComputerSales->sum('price'),
+            'todayBarSalesTotal'     => $todayBarSales->sum('total'),
+            'todayBarSalesProfit'    => $todayBarSales->sum('profit'),
+            'todayComputerSalesTotal'=> $todayComputerSales->sum('price'),
 
-            'stockProductsCount' => Product::query()->where('stock_quantity', '>', 0)->count(),
-            'stockQuantityTotal' => $stockQuantityTotal,
+            'stockProductsCount'     => Product::query()->where('stock_quantity', '>', 0)->count(),
+            'stockQuantityTotal'     => $stockQuantityTotal,
 
-            'stockSaleAmountTotal' => Product::query()
+            'stockSaleAmountTotal'   => Product::query()
                 ->selectRaw('COALESCE(SUM(stock_quantity * sale_price), 0) as total')
                 ->value('total'),
 
-            'stockCostAmountTotal' => Product::query()
+            'stockCostAmountTotal'   => Product::query()
                 ->selectRaw('COALESCE(SUM(stock_quantity * cost_price), 0) as total')
                 ->value('total'),
 
@@ -207,10 +235,16 @@ class ReportController extends Controller
                 ->selectRaw('COALESCE(SUM(stock_quantity * (sale_price - cost_price)), 0) as total')
                 ->value('total'),
 
-            'soldLast30Total' => $soldLast30Total,
-            'averageDailySoldTotal' => $averageDailySoldTotal,
-            'stockEstimatedDaysTotal' => $stockEstimatedDaysTotal,
-            'productForecasts' => $productForecasts,
+            'soldLast30Total'        => $soldLast30Total,
+            'averageDailySoldTotal'  => $averageDailySoldTotal,
+            'stockEstimatedDaysTotal'=> $stockEstimatedDaysTotal,
+            'productForecasts'       => $productForecasts,
+
+            // Period detail
+            'periodReservations'     => $reservations,
+            'periodBarSales'         => $barSales,
+            'periodBarItems'         => $periodBarItems,
+            'periodComputerByLabel'  => $periodComputerByLabel,
         ]);
     }
 }

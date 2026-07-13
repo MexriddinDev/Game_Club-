@@ -14,6 +14,70 @@
                 Mahsulot nomi yoki SKU orqali qidiring, miqdorni kiriting va sotuvni saqlang.
             </p>
 
+            @if(($soldOutProducts ?? collect())->isNotEmpty())
+                <div x-data="{ openSoldOut: false }" class="mt-5">
+
+
+                    <div
+                        x-show="openSoldOut"
+                        x-transition
+                        class="mt-3 rounded-3xl border border-rose-300 bg-rose-50 p-4 shadow-sm dark:border-rose-900 dark:bg-rose-950/30">
+
+                        <div class="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <h2 class="text-base font-black text-rose-800 dark:text-rose-200">
+                                    Tugagan mahsulotlar
+                                </h2>
+
+                                <p class="text-xs font-bold text-rose-700 dark:text-rose-300">
+                                    Bu mahsulotlar sotuv qismida ko'rinmaydi.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                @click="openSoldOut = false"
+                                class="self-start rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-black text-white hover:bg-rose-700 sm:self-auto">
+                                Yopish
+                            </button>
+                        </div>
+
+                        <div class="max-h-72 overflow-y-auto pr-1">
+                            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                @foreach($soldOutProducts as $soldOutProduct)
+                                    <div class="flex items-center gap-3 rounded-2xl border border-rose-200 bg-white p-3 dark:border-rose-900 dark:bg-slate-900">
+                                        @if($soldOutProduct->image_path)
+                                            <img
+                                                src="{{ asset('storage/'.$soldOutProduct->image_path) }}"
+                                                alt="{{ $soldOutProduct->name }}"
+                                                class="h-12 w-12 rounded-xl object-cover opacity-70">
+                                        @else
+                                            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-100 text-[10px] font-bold text-rose-500 dark:bg-rose-950 dark:text-rose-300">
+                                                Rasm yo'q
+                                            </div>
+                                        @endif
+
+                                        <div class="min-w-0 flex-1">
+                                            <div class="truncate font-black text-slate-900 dark:text-white">
+                                                {{ $soldOutProduct->name }}
+                                            </div>
+
+                                            <div class="text-xs font-bold text-rose-600">
+                                                Qoldiq: {{ $soldOutProduct->stock_quantity }}
+                                            </div>
+                                        </div>
+
+                                        <span class="rounded-full bg-rose-100 px-2 py-1 text-[10px] font-black text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                                            Tugagan
+                                        </span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             <form method="POST"
                   action="{{ route('admin.bar.sales.store') }}"
                   class="mt-6 space-y-5"
@@ -30,7 +94,7 @@
                         <input
                             type="text"
                             x-model="search"
-                            placeholder="Nomi yoki SKU bo‘yicha qidiring..."
+                            placeholder="Nomi yoki SKU bo'yicha qidiring..."
                             class="mt-2 w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
                     </label>
 
@@ -40,7 +104,7 @@
                         class="rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-black text-white hover:bg-indigo-700">
 
                         <span x-show="!showProducts">
-                            Mahsulotlarni ko‘rish
+                            Mahsulotlarni ko'rish
                         </span>
 
                         <span x-show="showProducts">
@@ -60,7 +124,7 @@
                         </h2>
 
                         <p class="text-xs text-slate-500 dark:text-slate-400">
-                            Rasmli mahsulotlar. Miqdor kiritsangiz savdoga qo‘shiladi.
+                            Rasmli mahsulotlar. Miqdor kiritsangiz savdoga qo'shiladi.
                         </p>
                     </div>
 
@@ -68,6 +132,8 @@
                         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
 
                             @foreach($products as $product)
+                                @continue($product->stock_quantity <= 0)
+
                                 <div
                                     class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-1 hover:shadow-xl dark:border-slate-700 dark:bg-slate-900"
                                     x-show="
@@ -93,7 +159,7 @@
                                             class="mb-3 h-32 w-full rounded-2xl object-cover">
                                     @else
                                         <div class="mb-3 flex h-32 w-full items-center justify-center rounded-2xl bg-slate-200 text-sm font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                                            Rasm yo‘q
+                                            Rasm yo'q
                                         </div>
                                     @endif
 
@@ -104,7 +170,7 @@
                                             </div>
 
                                             <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                                                SKU: {{ $product->sku ?? 'Yo‘q' }}
+                                                SKU: {{ $product->sku ?? 'Yo`q' }}
                                             </div>
 
                                             <div class="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">
@@ -123,7 +189,7 @@
                                             {{ number_format($product->sale_price,0,'.',' ') }}
 
                                             <div class="text-xs font-bold text-slate-500">
-                                                so‘m
+                                                so'm
                                             </div>
                                         </div>
                                     </div>
@@ -148,14 +214,14 @@
                     x-show="!showProducts && search.trim() === '' && selectedProducts.length === 0"
                     class="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
 
-                    Mahsulot tanlash uchun qidiruvdan foydalaning yoki “Mahsulotlarni ko‘rish” tugmasini bosing.
+                    Mahsulot tanlash uchun qidiruvdan foydalaning yoki Mahsulotlarni ko'rish tugmasini bosing.
 
                 </div>
 
                 <div class="grid gap-4 md:grid-cols-2">
                     <label class="block">
                         <span class="text-sm font-bold text-slate-700 dark:text-slate-300">
-                            To‘lov turi
+                            To'lov turi
                         </span>
 
                         <select
@@ -213,7 +279,7 @@
                     </div>
 
                     <div class="mt-1 text-2xl font-black text-slate-900 dark:text-white">
-                        {{ number_format($todayBarTotal ?? 0,0,'.',' ') }} so‘m
+                        {{ number_format($todayBarTotal ?? 0,0,'.',' ') }} so'm
                     </div>
                 </div>
 
@@ -224,7 +290,7 @@
                         </div>
 
                         <div class="mt-1 text-2xl font-black text-emerald-700">
-                            {{ number_format($todayBarProfit ?? 0,0,'.',' ') }} so‘m
+                            {{ number_format($todayBarProfit ?? 0,0,'.',' ') }} so'm
                         </div>
                     </div>
                 @endif
@@ -238,14 +304,14 @@
                             <div>
                                 <div class="font-black text-slate-900 dark:text-white">
                                     {{ number_format($sale->total,0,'.',' ') }}
-                                    so‘m
+                                    so'm
                                 </div>
 
                                 <div class="text-xs text-slate-500 dark:text-slate-400">
                                     {{ $sale->payment_method }}
-                                    ·
+                                    �
                                     {{ $sale->paid_at?->timezone('Asia/Tashkent')->format('H:i') }}
-                                    ·
+                                    �
                                     {{ $sale->user?->name }}
                                 </div>
                             </div>
@@ -269,7 +335,7 @@
                                             class="h-14 w-14 rounded-xl object-cover">
                                     @else
                                         <div class="flex h-14 w-14 items-center justify-center rounded-xl bg-slate-200 text-[10px] font-bold text-slate-500 dark:bg-slate-700 dark:text-slate-300">
-                                            Rasm yo‘q
+                                            Rasm yo'q
                                         </div>
                                     @endif
 
@@ -280,8 +346,8 @@
 
                                         <div class="text-xs text-slate-500 dark:text-slate-400">
                                             Miqdor: {{ $item->quantity }}
-                                            ·
-                                            {{ number_format($item->line_total,0,'.',' ') }} so‘m
+
+                                            {{ number_format($item->line_total,0,'.',' ') }} so'm
                                         </div>
                                     </div>
 
@@ -291,7 +357,7 @@
                     </div>
                 @empty
                     <p class="text-sm text-slate-500 dark:text-slate-400">
-                        Bugun sotuv yo‘q.
+                        Bugun sotuv yo'q.
                     </p>
                 @endforelse
             </div>
@@ -299,13 +365,13 @@
             <div class="mt-5 rounded-2xl border border-slate-200 bg-slate-100 p-4 dark:border-slate-700 dark:bg-slate-800">
                 <div class="font-black text-slate-900 dark:text-white">
                     JAMI:
-                    {{ number_format($todayBarTotal ?? 0,0,'.',' ') }} so‘m
+                    {{ number_format($todayBarTotal ?? 0,0,'.',' ') }} so'm
                 </div>
 
                 @if(auth()->user()?->isSuperAdmin())
                     <div class="mt-1 font-black text-emerald-600">
                         FOYDA:
-                        {{ number_format($todayBarProfit ?? 0,0,'.',' ') }} so‘m
+                        {{ number_format($todayBarProfit ?? 0,0,'.',' ') }} so'm
                     </div>
                 @endif
             </div>
@@ -346,7 +412,7 @@
                 },
 
                 format(value) {
-                    return new Intl.NumberFormat('uz-UZ').format(value) + ' so‘m';
+                    return new Intl.NumberFormat('uz-UZ').format(value) + ' so`m';
                 }
             }
         }

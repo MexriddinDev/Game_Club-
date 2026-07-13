@@ -26,11 +26,21 @@ class BarSaleController extends Controller
             ->limit(20)
             ->get();
 
+        $products = Product::query()
+            ->active()
+            ->where('stock_quantity', '>', 0)
+            ->orderBy('name')
+            ->get();
+
+        $soldOutProducts = Product::query()
+            ->active()
+            ->where('stock_quantity', '<=', 0)
+            ->orderBy('name')
+            ->get();
+
         return view('admin.bar.index', [
-            'products' => Product::query()
-                ->active()
-                ->orderBy('name')
-                ->get(),
+            'products' => $products,
+            'soldOutProducts' => $soldOutProducts,
 
             'sales' => $sales,
 
@@ -83,8 +93,12 @@ class BarSaleController extends Controller
                         throw new \RuntimeException('Mahsulot topilmadi yoki faol emas.');
                     }
 
+                    if ($product->stock_quantity <= 0) {
+                        throw new \RuntimeException($product->name.' tugagan. Sotuvga qo\'shib bo\'lmaydi.');
+                    }
+
                     if ($product->stock_quantity < $quantity) {
-                        throw new \RuntimeException($product->name.' uchun omborda yetarli miqdor yo‘q.');
+                        throw new \RuntimeException($product->name.' uchun omborda yetarli miqdor yo\'q.');
                     }
 
                     $total += ((float) $product->sale_price) * $quantity;

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Carbon\Carbon;
 
 class BarSale extends Model
 {
@@ -33,6 +34,19 @@ class BarSale extends Model
             'profit' => 'decimal:2',
             'paid_at' => 'datetime',
         ];
+    }
+
+    /**
+     * paid_at timezone fix
+     */
+    public function getPaidAtAttribute($value)
+    {
+        if (!$value) {
+            return null;
+        }
+
+        return Carbon::parse($value)
+            ->timezone('Asia/Tashkent');
     }
 
     public function user(): BelongsTo
