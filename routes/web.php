@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\BarSaleController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\Admin\ComputerSessionController;
 use App\Http\Controllers\Admin\ReservationController as AdminReservationController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HomeController;
@@ -58,6 +59,30 @@ Route::middleware(['auth', 'role:admin,super_admin'])
 
         Route::post('/bar/sales', [BarSaleController::class, 'store'])
             ->name('bar.sales.store');
+
+        // Computer sessions / POS per computer
+        Route::get('/computers', [ComputerSessionController::class, 'index'])
+            ->name('computers.index');
+
+        // products endpoint for inline POS
+        Route::get('/computers/products', [ComputerSessionController::class, 'products'])
+            ->name('computers.products');
+
+        Route::post('/computers/{computer}/open', [ComputerSessionController::class, 'open'])
+            ->name('computers.open');
+
+        Route::post('/computers/{computer}/sell', [ComputerSessionController::class, 'sell'])
+            ->name('computers.sell');
+
+        Route::post('/computers/{computer}/close', [ComputerSessionController::class, 'close'])
+            ->name('computers.close');
+
+        // session endpoint (used for current open session data)
+        Route::get('/computers/{computer}/session', [ComputerSessionController::class, 'session'])
+            ->name('computers.session');
+
+        Route::get('/computers/{computer}/session', [ComputerSessionController::class, 'session'])
+            ->name('computers.session');
     });
 
 Route::middleware(['auth', 'role:super_admin'])
