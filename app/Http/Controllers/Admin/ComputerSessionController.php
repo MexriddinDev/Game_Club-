@@ -34,8 +34,12 @@ class ComputerSessionController extends Controller
         // session totals for open sessions (computer_id => total)
         $sessionTotals = ComputerSession::query()->whereNull('closed_at')->pluck('total', 'computer_id')->toArray();
 
-        // recent closed sessions summary (last 10)
-        $recentClosed = ComputerSession::with('computer')->whereNotNull('closed_at')->orderBy('closed_at', 'desc')->limit(10)->get();
+        // recent closed sessions summary — faqat BUGUNGI kun bo'yicha
+        $recentClosed = ComputerSession::with('computer')
+            ->whereNotNull('closed_at')
+            ->whereDate('closed_at', now()->toDateString())
+            ->orderBy('closed_at', 'desc')
+            ->get();
 
         return view('admin.computers.index', [
             'computers' => $computers,
@@ -181,7 +185,7 @@ class ComputerSessionController extends Controller
                     'profit' => $profitSum,
                     'payment_method' => BarSale::PAYMENT_CASH,
                     // Attribute sales to session start day (not close day)
-                    'paid_at' => $session->opened_at ?? now(),
+                    'paid_at' => $session->opened_at?->utc() ?? now()->utc(),
                     'note' => 'Computer sale: #'.$computer->number.' '.$computer->label,
                 ]);
 

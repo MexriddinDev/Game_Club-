@@ -20,7 +20,6 @@ Route::post('/reservation-request', [ReservationRequestController::class, 'store
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])
         ->name('login');
-
     Route::post('/login', [AuthController::class, 'login'])
         ->name('login.store');
 });
@@ -29,7 +28,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
 
-Route::middleware(['auth', 'role:admin,super_admin'])
+Route::middleware(['auth', 'role:admin,super_admin', 'no-cache'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -38,16 +37,12 @@ Route::middleware(['auth', 'role:admin,super_admin'])
 
         Route::get('/reservations', [AdminReservationController::class, 'index'])
             ->name('reservations.index');
-
         Route::post('/reservations', [AdminReservationController::class, 'store'])
             ->name('reservations.store');
-
         Route::patch('/reservations/{reservation}/approve', [AdminReservationController::class, 'approve'])
             ->name('reservations.approve');
-
         Route::patch('/reservations/{reservation}/complete', [AdminReservationController::class, 'complete'])
             ->name('reservations.complete');
-
         Route::patch('/reservations/{reservation}/cancel', [AdminReservationController::class, 'cancel'])
             ->name('reservations.cancel');
 
@@ -56,7 +51,6 @@ Route::middleware(['auth', 'role:admin,super_admin'])
 
         Route::get('/bar', [BarSaleController::class, 'index'])
             ->name('bar.index');
-
         Route::post('/bar/sales', [BarSaleController::class, 'store'])
             ->name('bar.sales.store');
 
@@ -70,17 +64,12 @@ Route::middleware(['auth', 'role:admin,super_admin'])
 
         Route::post('/computers/{computer}/open', [ComputerSessionController::class, 'open'])
             ->name('computers.open');
-
         Route::post('/computers/{computer}/sell', [ComputerSessionController::class, 'sell'])
             ->name('computers.sell');
-
         Route::post('/computers/{computer}/close', [ComputerSessionController::class, 'close'])
             ->name('computers.close');
 
         // session endpoint (used for current open session data)
-        Route::get('/computers/{computer}/session', [ComputerSessionController::class, 'session'])
-            ->name('computers.session');
-
         Route::get('/computers/{computer}/session', [ComputerSessionController::class, 'session'])
             ->name('computers.session');
     });
@@ -91,7 +80,6 @@ Route::middleware(['auth', 'role:super_admin'])
     ->group(function () {
         Route::get('/reports', [ReportController::class, 'index'])
             ->name('reports.index');
-
         Route::resource('users', UserController::class)
             ->except(['show']);
     });

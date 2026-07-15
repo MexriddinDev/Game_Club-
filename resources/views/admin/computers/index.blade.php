@@ -2,7 +2,75 @@
 
 @section('content')
 
-    <div x-data="computersPage(@json($openSessionIds), @json($busyComputerIds))" class="w-full max-w-none px-4 sm:px-6 lg:px-8 py-4">
+    {{-- Status ranglari uchun oddiy CSS. Tailwind utility klasslariga bog'liq emas,
+         shuning uchun production build/purge muammolaridan mustaqil ishlaydi. --}}
+    <style>
+        .pc-card {
+            position: relative;
+            display: flex;
+            min-height: 190px;
+            width: 100%;
+            cursor: pointer;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            border-radius: 1rem;
+            border-width: 2px;
+            border-style: solid;
+            padding: 1rem;
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .pc-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.25);
+        }
+
+        /* Yopiq (bo'sh) — QIZIL */
+        .pc-card.pc-closed {
+            border-color: #fb7185;
+            background-color: rgba(136, 19, 55, 0.15);
+        }
+        /* Ochiq (foydalanilyapti) — YASHIL */
+        .pc-card.pc-open {
+            border-color: #34d399;
+            background-color: rgba(6, 78, 59, 0.15);
+        }
+        /* Band (rezervatsiya qilingan) — SARIQ */
+        .pc-card.pc-busy {
+            border-color: #fbbf24;
+            background-color: rgba(120, 53, 15, 0.15);
+        }
+
+        .pc-status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.375rem;
+            border-radius: 9999px;
+            background-color: rgba(0,0,0,0.3);
+            padding: 0.25rem 0.625rem;
+        }
+        .pc-dot {
+            height: 0.375rem;
+            width: 0.375rem;
+            border-radius: 9999px;
+        }
+        .pc-dot.pc-dot-closed { background-color: #fb7185; }
+        .pc-dot.pc-dot-open { background-color: #34d399; }
+        .pc-dot.pc-dot-busy { background-color: #fbbf24; }
+
+        .pc-status-text {
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .pc-status-text.pc-text-closed { color: #fb7185; }
+        .pc-status-text.pc-text-open { color: #34d399; }
+        .pc-status-text.pc-text-busy { color: #fbbf24; }
+    </style>
+
+    <!-- Заменили внешние двойные кавычки x-data на одинарные, чтобы не ломать JSON -->
+    <div x-data='computersPage(@json($openSessionIds ?? []), @json($busyComputerIds ?? []))' class="w-full max-w-none px-4 sm:px-6 lg:px-8 py-4">
 
         <h1 class="text-xl md:text-2xl font-black mb-3 text-white">Kompyuterlar</h1>
 
@@ -13,10 +81,10 @@
                 <div class="grid gap-4 grid-cols-3 sm:grid-cols-4 lg:grid-cols-5">
                     @foreach($computers as $computer)
                         <div @click.prevent="openModal({{ $computer->id }}, '{{ addslashes($computer->label) }}')"
-                             x-bind:class="openIds.includes({{ $computer->id }}) ? 'border-emerald-400 bg-emerald-900/10' : (busyIds.includes({{ $computer->id }}) ? 'border-rose-400 bg-rose-900/10' : 'border-slate-700 bg-slate-800')"
-                             class="group relative flex min-h-[190px] w-full cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border-2 p-4 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+                             class="pc-card"
+                             x-bind:class="openIds.includes({{ $computer->id }}) ? 'pc-open' : (busyIds.includes({{ $computer->id }}) ? 'pc-busy' : 'pc-closed')">
 
-                            <!-- header: icon + title on top (full width, never shares space with the badge, so long labels like PC-10 never truncate) -->
+                            <!-- header -->
                             <div>
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="flex min-w-0 items-center gap-2">
@@ -28,21 +96,20 @@
                                             </svg>
                                         </div>
                                         <div class="min-w-0">
-{{--                                            <div class="truncate text-base font-black leading-tight text-white/90">#{{ $computer->number }}</div>--}}
                                             <div class="truncate text-xs text-slate-400">{{ $computer->label }}</div>
                                         </div>
                                     </div>
                                 </div>
 
                                 <div class="mt-2 flex">
-                                    <div class="flex shrink-0 items-center gap-1.5 rounded-full bg-black/30 px-2.5 py-1">
-                                        <span x-show="openIds.includes({{ $computer->id }})" class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                                        <span x-show="!openIds.includes({{ $computer->id }}) && busyIds.includes({{ $computer->id }})" class="h-1.5 w-1.5 rounded-full bg-rose-400"></span>
-                                        <span x-show="!openIds.includes({{ $computer->id }}) && !busyIds.includes({{ $computer->id }})" class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
+                                    <div class="pc-status-badge">
+                                        <span x-show="openIds.includes({{ $computer->id }})" class="pc-dot pc-dot-open"></span>
+                                        <span x-show="!openIds.includes({{ $computer->id }}) && busyIds.includes({{ $computer->id }})" class="pc-dot pc-dot-busy"></span>
+                                        <span x-show="!openIds.includes({{ $computer->id }}) && !busyIds.includes({{ $computer->id }})" class="pc-dot pc-dot-closed"></span>
 
-                                        <span x-show="openIds.includes({{ $computer->id }})" class="text-xs font-bold text-emerald-400">Ochiq</span>
-                                        <span x-show="!openIds.includes({{ $computer->id }}) && busyIds.includes({{ $computer->id }})" class="text-xs font-bold text-rose-400">Band</span>
-                                        <span x-show="!openIds.includes({{ $computer->id }}) && !busyIds.includes({{ $computer->id }})" class="text-xs font-bold text-slate-400">Yopiq</span>
+                                        <span x-show="openIds.includes({{ $computer->id }})" class="pc-status-text pc-text-open">Ochiq</span>
+                                        <span x-show="!openIds.includes({{ $computer->id }}) && busyIds.includes({{ $computer->id }})" class="pc-status-text pc-text-busy">Band</span>
+                                        <span x-show="!openIds.includes({{ $computer->id }}) && !busyIds.includes({{ $computer->id }})" class="pc-status-text pc-text-closed">Yopiq</span>
                                     </div>
                                 </div>
                             </div>
@@ -51,7 +118,6 @@
                                     {{ $computer->number }}
                                 </div>
                             </div>
-{{--                            <div class="truncate text-sm text-slate-300">Stol: {{ $computer->desk?->name }}</div>--}}
 
                             <div class="border-t border-white/10 pt-2">
                                 <div class="text-right text-xs text-white/60">Sotilgan: {{ number_format($sessionTotals[$computer->id] ?? 0,0,'.',' ') }} so'm</div>
@@ -61,12 +127,12 @@
                 </div>
             </div>
 
-            <!-- right column: closed sessions summary -->
+            <!-- right column: closed sessions summary (faqat bugungi kun) -->
             <div class="w-full shrink-0 xl:w-80">
                 <div class="xl:sticky xl:top-6">
-                    <h3 class="mb-3 text-base font-black text-white">So'nggi yopilgan kompyuterlar</h3>
+                    <h3 class="mb-3 text-base font-black text-white">Bugun yopilgan kompyuterlar</h3>
                     <div class="max-h-[80vh] space-y-2 overflow-y-auto pr-1">
-                        @foreach($recentClosed as $s)
+                        @forelse($recentClosed as $s)
                             <div x-data="{ open: false }" class="rounded-xl border border-slate-700 bg-slate-800 p-3">
                                 <div class="flex cursor-pointer items-start justify-between gap-3" @click="open = !open">
                                     <div class="min-w-0">
@@ -97,11 +163,9 @@
                                     @endforelse
                                 </div>
                             </div>
-                        @endforeach
-                    </div>
-
-                    <div class="mt-3">
-                        <a href="#" class="text-sm font-bold text-emerald-400 hover:text-emerald-300">Ko'proq</a>
+                        @empty
+                            <div class="text-sm text-slate-500">Bugun hali hech qanday kompyuter yopilmagan.</div>
+                        @endforelse
                     </div>
                 </div>
             </div>
@@ -109,7 +173,7 @@
         </div>
 
         <!-- modal -->
-        <div id="computer-modal" x-show="showModal" x-cloak style="display:none" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div id="computer-modal" x-show="showModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div class="absolute inset-0 bg-black/60" @click="closeModal"></div>
 
             <div class="relative z-10 flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900 dark:text-white">
@@ -119,13 +183,14 @@
                     <div class="min-w-0">
                         <h2 class="truncate text-lg font-black">Kompyuter — <span x-text="modalComputer"></span></h2>
                         <div class="text-sm text-slate-500 dark:text-slate-400" x-text="modalOpened"></div>
-                        <template x-if="showSummary">
+                        <template x-if="showSummary && modalSummary">
                             <div class="mt-3 max-w-md rounded-xl bg-slate-100 p-3 text-sm text-slate-800 dark:bg-slate-700 dark:text-white/90">
                                 <div class="font-bold">Sotuvlar hisobotı</div>
-                                <div x-text="modalSummary.opened_at ? ('Ochilgan: ' + modalSummary.opened_at) : ''"></div>
-                                <div x-text="modalSummary.closed_at ? ('Yopilgan: ' + modalSummary.closed_at) : ''"></div>
-                                <div x-text="modalSummary.duration_seconds ? ('Davomiyligi: ' + Math.round(modalSummary.duration_seconds/60) + ' daqiqa') : ''"></div>
-                                <div class="mt-2 font-black" x-text="modalSummary.total ? ('Jami: ' + (new Intl.NumberFormat('uz-UZ').format(modalSummary.total) + ' so`m')) : ''"></div>
+                                <!-- Заменили небезопасный доступ на опциональную цепочку (?.) -->
+                                <div x-text="modalSummary?.opened_at ? ('Ochilgan: ' + modalSummary.opened_at) : ''"></div>
+                                <div x-text="modalSummary?.closed_at ? ('Yopilgan: ' + modalSummary.closed_at) : ''"></div>
+                                <div x-text="modalSummary?.duration_seconds ? ('Davomiyligi: ' + Math.round(modalSummary.duration_seconds/60) + ' daqiqa') : ''"></div>
+                                <div class="mt-2 font-black" x-text="modalSummary?.total ? ('Jami: ' + (new Intl.NumberFormat('uz-UZ').format(modalSummary.total) + ' so`m')) : ''"></div>
                             </div>
                         </template>
                     </div>
@@ -204,11 +269,10 @@
 
 @endsection
 
-@push('head')
+@push('scripts')
     <script>
-        window.computersPage = function (openIds = [], busyIds = []) {
+        window.computersPage = function(openIds = [], busyIds = []) {
             return {
-                // state
                 openIds: openIds || [],
                 busyIds: busyIds || [],
 
@@ -237,14 +301,13 @@
                     return 'bg-emerald-50 text-emerald-700';
                 },
 
-                // displayedProducts: respects search and showMore
                 displayedProducts() {
                     const q = (this.search || '').toLowerCase().trim();
                     if (q.length > 0) {
-                        return this.productsList.filter(p => p.name.toLowerCase().includes(q)).slice(0, 100);
+                        // Добавили проверку (p.name || ''), чтобы JS не падал, если имя продукта пустое
+                        return this.productsList.filter(p => (p.name || '').toLowerCase().includes(q)).slice(0, 100);
                     }
 
-                    // no search: show 6 by default, expandable
                     if (this.showMore) return this.productsList.slice(0, 1000);
                     return this.productsList.slice(0, 6);
                 },
@@ -263,7 +326,6 @@
                     await this.loadSession();
 
                     this.showModal = true;
-                    // ensure DOM visible even if Alpine had trouble
                     const el = document.getElementById('computer-modal');
                     if (el) el.style.display = 'flex';
                 },
@@ -279,12 +341,10 @@
                     if (el) el.style.display = 'none';
                 },
 
-
                 async loadProducts() {
                     try {
                         const res = await fetch('/admin/computers/products', { headers: { 'Accept': 'application/json' } });
                         const data = await res.json();
-                        console.log('loadProducts response', data);
                         this.productsList = data;
                         this.productsLoaded = true;
                     } catch (e) { console.error(e); this.productsList = []; }
@@ -295,13 +355,11 @@
                     try {
                         const res = await fetch(`/admin/computers/${this.modalComputerId}/session`, { headers: { 'Accept': 'application/json' } });
                         const data = await res.json();
-                        console.log('loadSession response', data);
                         this.sessionItems = (data.items || []).map(i => ({ ...i }));
                         this.total = data.total || 0;
                         this.modalOpened = data.opened_at ? ('Ochilgan: ' + data.opened_at) : '';
                         this.modalIsOpen = !!data.opened_at;
 
-                        // keep global openIds in sync
                         if (this.modalIsOpen && !this.openIds.includes(this.modalComputerId)) {
                             this.openIds.push(this.modalComputerId);
                         }
@@ -344,17 +402,14 @@
                         });
 
                         if (res.ok) {
-                            // try parse JSON summary
                             try {
                                 const data = await res.json();
                                 this.modalIsOpen = false;
                                 this.modalSummary = data.summary || data;
-                                // if server returned final items/total, keep them
                                 if (data.items) this.sessionItems = data.items;
                                 if (data.total) this.total = data.total;
                                 this.showSummary = true;
                             } catch (e) {
-                                // not JSON or no summary
                                 this.modalIsOpen = false;
                                 this.sessionItems = [];
                                 this.total = 0;
@@ -402,7 +457,7 @@
                         }
                     } catch (e) { console.error(e); alert('Xatolik sodir bo\'ldi'); }
                 }
-            }
+            };
         };
     </script>
 @endpush

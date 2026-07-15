@@ -92,6 +92,11 @@
             background:#111827;
             border-color:#334155;
         }
+
+        /* Предотвращает мерцание скрытых элементов Alpine.js при загрузке */
+        [x-cloak] {
+            display: none !important;
+        }
     </style>
 
     @stack('head')
@@ -155,10 +160,6 @@
 
                         <a class="nav-link rounded-xl px-3 py-2" href="{{ route('super.users.index') }}">
                             Xodimlar
-                        </a>
-
-                        <a class="nav-link rounded-xl px-3 py-2" href="{{ route('admin.computers.index') }}">
-                            Kompyuterlar
                         </a>
                     @endif
                 @endauth
