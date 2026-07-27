@@ -148,6 +148,9 @@
                     <a class="nav-link rounded-xl px-3 py-2" href="{{ route('admin.computers.index') }}">
                         Kompyuterlar
                     </a>
+                    <a class="nav-link rounded-xl px-3 py-2" href="{{ route('admin.kassa.index') }}">
+                        Kassa
+                    </a>
 
                     <a class="nav-link rounded-xl px-3 py-2" href="{{ route('admin.products.index') }}">
                         Mahsulotlar

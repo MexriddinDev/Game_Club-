@@ -162,8 +162,8 @@
                                 <div class="flex cursor-pointer items-start justify-between gap-3" @click="open = !open">
                                     <div class="min-w-0">
                                         <div class="truncate text-sm font-bold text-white">Kompyuter #{{ $s->computer->number }} {{ $s->computer->label }}</div>
-                                        <div class="text-[11px] text-slate-400">Ochilgan: {{ $s->opened_at?->toDateTimeString() }}</div>
-                                        <div class="text-[11px] text-slate-400">Yopilgan: {{ $s->closed_at?->toDateTimeString() }}</div>
+                                        <div class="text-[11px] text-slate-400">Ochilgan: {{ $s->opened_at?->copy()->addHours(5)->format('Y-m-d H:i:s') }}</div>
+                                        <div class="text-[11px] text-slate-400">Yopilgan: {{ $s->closed_at?->copy()->addHours(5)->format('Y-m-d H:i:s') }}</div>
                                     </div>
                                     <div class="shrink-0 text-right text-sm font-black text-white">{{ number_format($s->total ?? 0, 0, '.', ' ') }} so'm</div>
                                 </div>
@@ -299,7 +299,8 @@
         // Purely cosmetic ticker. It is always re-anchored to the real
         // `opened_at` timestamp coming from the database, so it can never
         // drift into showing a wrong status — it only shows elapsed time
-        // for a card the server has already told us is open.
+        // for a card the server has already told us is open. This is
+        // timezone-agnostic (raw epoch millisecond diff), so it needs no fix.
         window.pcTimer = function (openedAtIso) {
             return {
                 elapsed: '00:00',
@@ -343,6 +344,14 @@
                     return new Intl.NumberFormat('uz-UZ').format(value || 0) + ' so`m';
                 },
 
+                // Always display client-side dates in Asia/Tashkent, regardless
+                // of the browser/OS system timezone. Without this, toLocaleString()
+                // falls back to the machine's local timezone, which is what caused
+                // times to appear shifted (e.g. 5 hours behind) on some setups.
+                formatLocalDateTime(isoOrDateString) {
+                    return new Date(isoOrDateString).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' });
+                },
+
                 displayedProducts() {
                     const q = (this.search || '').toLowerCase().trim();
                     if (q.length > 0) {
@@ -355,7 +364,7 @@
                     this.computerId = id;
                     this.computerLabel = label;
                     this.isOpen = status === 'open';
-                    this.openedAtLabel = openedAtIso ? ('Ochilgan: ' + new Date(openedAtIso).toLocaleString('uz-UZ')) : '';
+                    this.openedAtLabel = openedAtIso ? ('Ochilgan: ' + this.formatLocalDateTime(openedAtIso)) : '';
                     this.closedSummary = null;
                     this.quantities = {};
                     this.sessionItems = [];
@@ -394,7 +403,7 @@
                         this.sessionTotal = data.total || 0;
                         this.isOpen = !! data.opened_at;
                         if (data.opened_at) {
-                            this.openedAtLabel = 'Ochilgan: ' + new Date(data.opened_at).toLocaleString('uz-UZ');
+                            this.openedAtLabel = 'Ochilgan: ' + this.formatLocalDateTime(data.opened_at);
                         }
                     } catch (e) {
                         console.error(e);
@@ -413,7 +422,7 @@
                         if (res.ok) {
                             const data = await res.json();
                             this.isOpen = true;
-                            this.openedAtLabel = 'Ochilgan: ' + new Date(data.opened_at).toLocaleString('uz-UZ');
+                            this.openedAtLabel = 'Ochilgan: ' + this.formatLocalDateTime(data.opened_at);
                             await this.loadSession();
                         } else {
                             alert('Ochishda xatolik: ' + (await this.errorMessage(res)));

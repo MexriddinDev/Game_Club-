@@ -72,6 +72,11 @@ Route::middleware(['auth', 'role:admin,super_admin', 'no-cache'])
         // session endpoint (used for current open session data)
         Route::get('/computers/{computer}/session', [ComputerSessionController::class, 'session'])
             ->name('computers.session');
+
+        Route::get('/kassa', [\App\Http\Controllers\Admin\KassaController::class, 'index'])
+            ->name('kassa.index');
+        Route::post('/kassa/close', [\App\Http\Controllers\Admin\KassaController::class, 'close'])
+            ->name('kassa.close');
     });
 
 Route::middleware(['auth', 'role:super_admin'])

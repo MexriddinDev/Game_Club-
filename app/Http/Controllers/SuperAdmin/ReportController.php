@@ -5,8 +5,8 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\BarSale;
 use App\Models\BarSaleItem;
+use App\Models\ComputerSession;
 use App\Models\Product;
-use App\Models\Reservation;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -32,13 +32,12 @@ class ReportController extends Controller
         $today = now()->toDateString();
         $yesterday = now()->subDay()->toDateString();
 
-        $computerQuery = Reservation::query()
-            ->whereIn('status', [Reservation::STATUS_APPROVED, Reservation::STATUS_COMPLETED])
-            ->whereNotNull('approved_at');
+        // Faqat yopilgan (yakunlangan) kompyuter sessiyalari hisobga olinadi
+        $computerQuery = ComputerSession::query()->whereNotNull('closed_at');
 
-        $todayComputer = (clone $computerQuery)->whereDate('approved_at', $today)->sum('price');
-        $yesterdayComputer = (clone $computerQuery)->whereDate('approved_at', $yesterday)->sum('price');
-        $allComputer = (clone $computerQuery)->sum('price');
+        $todayComputer = (clone $computerQuery)->whereDate('closed_at', $today)->sum('computer_charge');
+        $yesterdayComputer = (clone $computerQuery)->whereDate('closed_at', $yesterday)->sum('computer_charge');
+        $allComputer = (clone $computerQuery)->sum('computer_charge');
 
         $todayBar = BarSale::query()->whereDate('paid_at', $today)->sum('total');
         $todayBarProfit = BarSale::query()->whereDate('paid_at', $today)->sum('profit');
@@ -56,12 +55,12 @@ class ReportController extends Controller
         $allTotalRevenue = $allComputer + $allBar;
         $allTotalProfit = $allComputerProfit + $allBarProfit;
 
-        // Period reservations ? approved_by ustuni yo'q, olib tashlandi
-        $reservations = (clone $computerQuery)
-            ->whereBetween('approved_at', [$start, $end])
-            ->with('computer.desk')
-            ->orderBy('approved_at')
-            ->get(['id', 'computer_id', 'customer_name', 'price', 'payment_method', 'approved_at']);
+        // Period computer sessions
+        $computerSessions = (clone $computerQuery)
+            ->whereBetween('closed_at', [$start, $end])
+            ->with('computer.desk', 'user')
+            ->orderBy('closed_at')
+            ->get(['id', 'computer_id', 'user_id', 'opened_at', 'closed_at', 'product_total', 'computer_charge', 'total', 'profit']);
 
         $barSales = BarSale::query()
             ->whereBetween('paid_at', [$start, $end])
@@ -69,9 +68,9 @@ class ReportController extends Controller
             ->orderBy('paid_at')
             ->get(['id', 'total', 'profit', 'payment_method', 'paid_at', 'user_id']);
 
-        $computerByDate = $reservations
-            ->groupBy(fn ($row) => $row->approved_at->toDateString())
-            ->map(fn ($rows) => round((float) $rows->sum('price'), 2));
+        $computerByDate = $computerSessions
+            ->groupBy(fn ($row) => $row->closed_at->toDateString())
+            ->map(fn ($rows) => round((float) $rows->sum('computer_charge'), 2));
 
         $barByDate = $barSales
             ->groupBy(fn ($row) => $row->paid_at->toDateString())
@@ -111,11 +110,11 @@ class ReportController extends Controller
             ->latest()
             ->get();
 
-        $todayComputerSales = Reservation::query()
-            ->with('computer.desk')
-            ->whereIn('status', [Reservation::STATUS_APPROVED, Reservation::STATUS_COMPLETED])
-            ->whereDate('approved_at', $today)
-            ->latest('approved_at')
+        $todayComputerSales = ComputerSession::query()
+            ->with('computer.desk', 'user')
+            ->whereNotNull('closed_at')
+            ->whereDate('closed_at', $today)
+            ->latest('closed_at')
             ->get();
 
         $forecastDays = 30;
@@ -166,15 +165,30 @@ class ReportController extends Controller
             ->get();
 
         // Period computer breakdown ? kompyuter bo'yicha guruhlab
-        $periodComputerByLabel = $reservations
-            ->groupBy(fn ($r) => $r->computer?->label ?? 'Noma\'lum')
+        $periodComputerByLabel = $computerSessions
+            ->groupBy(fn ($cs) => $cs->computer?->label ?? 'Noma\'lum')
             ->map(fn ($rows) => [
-                'label'    => $rows->first()->computer?->label ?? 'Noma\'lum',
-                'count'    => $rows->count(),
-                'total'    => round((float) $rows->sum('price'), 2),
+                'label' => $rows->first()->computer?->label ?? 'Noma\'lum',
+                'count' => $rows->count(),
+                'total' => round((float) $rows->sum('computer_charge'), 2),
             ])
             ->sortByDesc('total')
             ->values();
+
+        // Blade eski Reservation property nomlariga tayangani uchun
+        // ComputerSession collection'ini moslashtiramiz (id, computer_id,
+        // customer_name, price, payment_method, approved_at, computer).
+        $periodReservations = $computerSessions->map(function (ComputerSession $session) {
+            return (object) [
+                'id' => $session->id,
+                'computer_id' => $session->computer_id,
+                'customer_name' => $session->user?->name,
+                'price' => $session->computer_charge,
+                'payment_method' => null,
+                'approved_at' => $session->closed_at,
+                'computer' => $session->computer,
+            ];
+        });
 
         return view('super.reports.index', [
             'start' => $start,
@@ -218,7 +232,7 @@ class ReportController extends Controller
 
             'todayBarSalesTotal'     => $todayBarSales->sum('total'),
             'todayBarSalesProfit'    => $todayBarSales->sum('profit'),
-            'todayComputerSalesTotal'=> $todayComputerSales->sum('price'),
+            'todayComputerSalesTotal'=> $todayComputerSales->sum('computer_charge'),
 
             'stockProductsCount'     => Product::query()->where('stock_quantity', '>', 0)->count(),
             'stockQuantityTotal'     => $stockQuantityTotal,
@@ -241,7 +255,7 @@ class ReportController extends Controller
             'productForecasts'       => $productForecasts,
 
             // Period detail
-            'periodReservations'     => $reservations,
+            'periodReservations'     => $periodReservations,
             'periodBarSales'         => $barSales,
             'periodBarItems'         => $periodBarItems,
             'periodComputerByLabel'  => $periodComputerByLabel,

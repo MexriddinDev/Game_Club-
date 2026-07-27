@@ -269,13 +269,13 @@
         <aside class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
 
             <h2 class="text-xl font-black text-slate-900 dark:text-white">
-                Bugungi sotuvlar
+                Kassa yopilguncha bo'lgan bar savdosi
             </h2>
 
             <div class="mt-4 grid gap-3">
                 <div class="rounded-2xl bg-slate-100 p-4 dark:bg-slate-800">
                     <div class="text-xs font-bold uppercase text-slate-500">
-                        Bugungi bar jami
+                        Kassa yopilguncha bo'lgan jami bar savdosi
                     </div>
 
                     <div class="mt-1 text-2xl font-black text-slate-900 dark:text-white">
@@ -286,7 +286,7 @@
                 @if(auth()->user()?->isSuperAdmin())
                     <div class="rounded-2xl bg-emerald-50 p-4 dark:bg-emerald-500/10">
                         <div class="text-xs font-bold uppercase text-emerald-700">
-                            Bugungi bar foyda
+                            Kassa yopilguncha bo'lgan jami bar foydasi
                         </div>
 
                         <div class="mt-1 text-2xl font-black text-emerald-700">
@@ -356,8 +356,7 @@
                         </div>
                     </div>
                 @empty
-                    <p class="text-sm text-slate-500 dark:text-slate-400">
-                        Bugun sotuv yo'q.
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Sotuv yo'q.
                     </p>
                 @endforelse
             </div>

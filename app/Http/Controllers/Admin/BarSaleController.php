@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\BarSale;
+use App\Models\KassaClosure;
 use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,15 +15,20 @@ class BarSaleController extends Controller
 {
     public function index(): View
     {
-        $today = now()->toDateString();
+        // "Bugungi" emas — joriy (hali yopilmagan) kassa davri. Kassa
+        // yopilishi bilan yangi davr boshlanadi va bu ro'yxat 0'dan qayta
+        // to'planadi. Bu — Kassa, Bar va Super hisobot uchun yagona haqiqat
+        // manbai (KassaClosure::currentPeriodStart()).
+        $periodStart = KassaClosure::currentPeriodStart();
+        $now = now();
 
         $sales = BarSale::query()
             ->with([
                 'user',
                 'items.product',
             ])
-            ->whereDate('paid_at', $today)
-            ->latest()
+            ->whereBetween('paid_at', [$periodStart, $now])
+            ->latest('paid_at')
             ->limit(20)
             ->get();
 
@@ -45,15 +51,15 @@ class BarSaleController extends Controller
             'sales' => $sales,
 
             'todayBarTotal' => BarSale::query()
-                ->whereDate('paid_at', $today)
+                ->whereBetween('paid_at', [$periodStart, $now])
                 ->sum('total'),
 
             'todayBarProfit' => BarSale::query()
-                ->whereDate('paid_at', $today)
+                ->whereBetween('paid_at', [$periodStart, $now])
                 ->sum('profit'),
 
             'todayBarSalesCount' => BarSale::query()
-                ->whereDate('paid_at', $today)
+                ->whereBetween('paid_at', [$periodStart, $now])
                 ->count(),
         ]);
     }
