@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 /**
@@ -125,15 +126,17 @@ class KassaController extends Controller
      */
     private function historyWithBreakdown(): Collection
     {
-        return KassaClosure::with('closedBy')
-            ->latest('period_end')
-            ->limit(20)
-            ->get()
-            ->map(function (KassaClosure $closure) {
-                $closure->breakdown = $this->periodBreakdown($closure->period_start, $closure->period_end);
+        $query = KassaClosure::with('closedBy')->latest('period_end')->limit(20);
 
-                return $closure;
-            });
+        if (Schema::hasColumn('kassa_closures', 'is_initial')) {
+            $query->where('is_initial', false);
+        }
+
+        return $query->get()->map(function (KassaClosure $closure) {
+            $closure->breakdown = $this->periodBreakdown($closure->period_start, $closure->period_end);
+
+            return $closure;
+        });
     }
 
     /**

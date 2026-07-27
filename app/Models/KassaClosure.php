@@ -5,11 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 
 class KassaClosure extends Model
 {
     protected $fillable = [
         'closed_by_id',
+        'is_initial',
         'period_start',
         'period_end',
         'computers_count',
@@ -23,6 +25,7 @@ class KassaClosure extends Model
     ];
 
     protected $casts = [
+        'is_initial' => 'boolean',
         'period_start' => 'datetime',
         'period_end' => 'datetime',
         'computer_time_total' => 'decimal:2',
@@ -45,10 +48,32 @@ class KassaClosure extends Model
      */
     public static function currentPeriodStart(): Carbon
     {
-        $latestEnd = static::max('period_end');
+        if (Schema::hasColumn('kassa_closures', 'is_initial')) {
+            $latestClosure = static::query()
+                ->where('is_initial', false)
+                ->latest('period_end')
+                ->first();
 
-        if ($latestEnd) {
-            return Carbon::parse($latestEnd);
+            if ($latestClosure?->period_end) {
+                return $latestClosure->period_end->copy();
+            }
+
+            $initialClosure = static::query()
+                ->where('is_initial', true)
+                ->latest('period_end')
+                ->first();
+
+            if ($initialClosure?->period_end) {
+                return $initialClosure->period_end->copy();
+            }
+        } else {
+            $latestClosure = static::query()
+                ->latest('period_end')
+                ->first();
+
+            if ($latestClosure?->period_end) {
+                return $latestClosure->period_end->copy();
+            }
         }
 
         $firstBar = BarSale::min('paid_at');

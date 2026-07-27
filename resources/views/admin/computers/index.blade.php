@@ -135,7 +135,7 @@
                                 <div class="pc-number text-white">{{ $computer->number }}</div>
                             </div>
 
-                            <div class="border-t border-white/10 pt-2 space-y-0.5">
+                            <div class="border-t border-white/10 pt-2 space-y-1">
                                 @if($computer->status === 'open')
                                     <div class="flex items-center justify-between text-[11px] text-white/60">
                                         <span>Ochilgan: {{ $computer->opened_at->format('H:i') }}</span>
@@ -143,8 +143,17 @@
                                               x-data="pcTimer(@js($computer->opened_at->toIso8601String()))" x-init="start()" x-text="elapsed"></span>
                                     </div>
                                 @endif
-                                <div class="text-right text-xs text-white/60">
-                                    Sotilgan: {{ number_format($computer->total, 0, '.', ' ') }} so'm
+                                <div class="flex items-center justify-between gap-2 text-[11px] leading-tight">
+                                    <span class="font-bold text-amber-300">Mahsulot:</span>
+                                    <span class="font-black text-amber-100">{{ number_format($computer->product_total, 0, '.', ' ') }} so'm</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 text-[11px] leading-tight">
+                                    <span class="font-bold text-blue-300">Vaqt:</span>
+                                    <span class="font-black text-blue-100">{{ number_format($computer->live_time_charge ?? 0, 0, '.', ' ') }} so'm</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 text-[11px] leading-tight">
+                                    <span class="font-bold text-emerald-300">Jami:</span>
+                                    <span class="font-black text-emerald-100">{{ number_format($computer->product_total, 0, '.', ' ') }} so'm</span>
                                 </div>
                             </div>
                         </div>

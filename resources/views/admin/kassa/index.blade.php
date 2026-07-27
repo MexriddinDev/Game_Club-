@@ -200,10 +200,9 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                                     </svg>
                                     <div class="text-sm text-slate-600 dark:text-slate-300">
-                                        {{ $periodStart->timestamp === 0
-                                            ? 'Boshidan'
-                                            : $periodStart->copy()->addHours(5)->format('d.m.Y H:i') }}
-                                       --- {{ $periodEnd->copy()->addHours(5)->format('d.m.Y H:i') }}                                   </div>
+                                        {{ $h->period_start?->format('d.m.Y H:i') }}
+                                        --- {{ $h->period_end?->format('d.m.Y H:i') }}
+                                    </div>
                                 </div>
 
                                 <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
